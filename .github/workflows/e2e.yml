@@ -39,9 +39,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Install ${{ matrix.browser }}
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: npx playwright install --with-deps chromium ${{ matrix.browser }}
 
-      # Chromium runs the full pipeline: setup -> API -> UI -> state-changing tests.
+      # Chromium runs the full pipeline: setup -> API -> UI -> state-changing tests
       - name: Full suite
         if: matrix.browser == 'chromium'
         run: npx playwright test
