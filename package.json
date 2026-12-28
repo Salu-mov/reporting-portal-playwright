@@ -1,0 +1,46 @@
+{
+  "name": "reporting-portal-playwright",
+  "version": "1.0.0",
+  "description": "End-to-end and API test automation for a role-based reporting portal, built with Playwright and TypeScript",
+  "scripts": {
+    "app": "cross-env TEST_MODE=1 node app/server.js",
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke --project=setup --project=api --project=chromium",
+    "test:api": "playwright test --project=setup --project=api",
+    "test:ui": "playwright test --project=setup --project=chromium",
+    "test:rbac": "playwright test --grep @rbac",
+    "test:all-browsers": "cross-env ALL_BROWSERS=1 playwright test",
+    "report": "playwright show-report",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "test:regression": "playwright test --grep @regression --project=setup --project=chromium",
+    "test:a11y": "playwright test --grep @a11y --project=setup --project=chromium"
+  },
+  "keywords": [],
+  "author": "Ulaş Aksaç",
+  "license": "MIT",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "cross-env": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-playwright": "^2.12.3",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

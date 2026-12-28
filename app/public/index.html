@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reporting Portal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar" data-testid="topbar" hidden>
+    <a class="brand" href="#/reports">Reporting Portal</a>
+    <nav aria-label="Main">
+      <a href="#/reports" data-testid="nav-reports">Reports</a>
+      <a href="#/schedules" data-testid="nav-schedules">Schedules</a>
+      <a href="#/admin/roles" data-testid="nav-admin" hidden>Roles</a>
+    </nav>
+    <span class="who" data-testid="current-user"></span>
+    <button type="button" class="link" data-testid="logout">Sign out</button>
+  </header>
+  <main id="app" tabindex="-1"></main>
+  <div class="toast" role="status" aria-live="polite" data-testid="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
