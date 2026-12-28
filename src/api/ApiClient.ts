@@ -2,7 +2,7 @@ import { request, type APIRequestContext, type APIResponse } from '@playwright/t
 import { env } from '../config/env';
 import type { ColumnKey } from '../data/columns';
 import type { Persona } from '../data/personas';
-import type { ScheduleInput } from '../data/scheduleFactory';
+import type { OrderInput } from '../data/orderFactory';
 
 export type SortDir = 'asc' | 'desc';
 export interface RowsQuery {
@@ -23,20 +23,6 @@ export interface ColumnMeta {
   label: string;
   type: 'text' | 'number' | 'date';
 }
-export interface Schedule extends ScheduleInput {
-  id: number;
-  owner: string;
-  createdAt: string;
-}
-export interface OutboxMessage {
-  id: number;
-  scheduleId: number;
-  to: string[];
-  subject: string;
-  attachment: { filename: string; columns: string[]; rowCount: number; base64: string };
-  preview: Row[];
-}
-
 export function toParams(q: RowsQuery = {}): Record<string, string> {
   const p: Record<string, string> = {};
   if (q.page) p.page = String(q.page);
@@ -108,20 +94,14 @@ export class ApiClient {
     return this.ctx.get(`/api/reports/${reportId}/export`, { params: { ...toParams(q), format } });
   }
 
-  rawCreateSchedule(input: Partial<ScheduleInput>) {
-    return this.ctx.post('/api/schedules', { data: input });
+  rawCreateOrder(input: Partial<OrderInput>) {
+    return this.ctx.post('/api/orders', { data: input });
   }
-  createSchedule(input: ScheduleInput) {
-    return this.rawCreateSchedule(input).then((r) => this.json<Schedule>(r));
+  createOrder(input: OrderInput) {
+    return this.rawCreateOrder(input).then((r) => this.json<Row & { orderId: number }>(r));
   }
-  schedules() {
-    return this.ctx.get('/api/schedules').then((r) => this.json<Schedule[]>(r));
-  }
-  deleteSchedule(id: number) {
-    return this.ctx.delete(`/api/schedules/${id}`);
-  }
-  sendSchedule(id: number) {
-    return this.ctx.post(`/api/schedules/${id}/send`);
+  deleteOrder(orderId: number) {
+    return this.ctx.delete(`/api/orders/${orderId}`);
   }
 
   rawRoles() {
@@ -139,11 +119,5 @@ export const testHooks = {
     const res = await ctx.post('/api/__test__/reset');
     if (!res.ok()) throw new Error(`Reset failed: ${res.status()}`);
     await ctx.dispose();
-  },
-  async outbox(): Promise<OutboxMessage[]> {
-    const ctx = await request.newContext({ baseURL: env.baseURL });
-    const list = (await (await ctx.get('/api/__test__/outbox')).json()) as OutboxMessage[];
-    await ctx.dispose();
-    return list;
   },
 };

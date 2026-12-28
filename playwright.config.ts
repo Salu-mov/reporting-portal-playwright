@@ -39,13 +39,14 @@ export default defineConfig({
         ]
       : []),
 
-    // 4. Tests that change shared state (role permissions) run last, after every read-only test.
+    // 4. Tests that change shared state (role permissions, new orders) run last, after every read-only test.
     {
       name: 'mutating',
       testMatch: 'tests/mutating/**/*.spec.ts',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['api', 'chromium'],
       fullyParallel: false,
+      workers: 1, // one state-changing file at a time
     },
   ],
   webServer: {

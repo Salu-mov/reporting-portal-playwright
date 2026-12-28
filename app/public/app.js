@@ -1,5 +1,5 @@
 'use strict';
-/* Minimal vanilla SPA for the demo Reporting Portal. Hash routes: #/login, #/reports, #/reports/:id, #/schedules, #/admin/roles */
+/* Minimal vanilla SPA for the demo Reporting Portal. Hash routes: #/login, #/reports, #/reports/:id, #/admin/roles */
 (function () {
   const app = document.getElementById('app');
   const topbar = document.querySelector('[data-testid="topbar"]');
@@ -107,7 +107,7 @@
         } }));
       }
     }
-    if (me.permissions.canSchedule) actions.push(h('button', { type: 'button', class: 'primary', 'data-testid': 'open-schedule', text: 'Schedule…', onclick: () => openScheduleDialog(id, { ...st.filters }) }));
+    if (me.permissions.canCreateOrders) actions.push(h('button', { type: 'button', class: 'primary', 'data-testid': 'open-new-order', text: 'New order…', onclick: () => openOrderDialog(() => load()) }));
 
     function renderHead() {
       thead.replaceChildren(h('tr', {}, meta.columns.map((c) => {
@@ -151,73 +151,58 @@
     await load();
   }
 
-  // ---------- schedule dialog ----------
-  function openScheduleDialog(reportId, filters) {
-    const fieldErr = (k) => h('p', { class: 'error', id: `error-${k}`, 'data-testid': `error-${k}`, hidden: true });
-    const errs = { time: fieldErr('time'), frequency: fieldErr('frequency'), format: fieldErr('format'), recipients: fieldErr('recipients') };
-    const formErr = h('p', { class: 'error', role: 'alert', 'data-testid': 'schedule-error', hidden: true });
-    const dlg = h('dialog', { 'data-testid': 'schedule-dialog', 'aria-labelledby': 'schedule-title' });
+  // ---------- new order dialog ----------
+  const CATALOG = {
+    regions: { EMEA: ['Germany', 'France', 'Türkiye', 'Spain', 'Netherlands'], APAC: ['Japan', 'Australia', 'Singapore', 'India'], AMER: ['United States', 'Canada', 'Brazil', 'Mexico'] },
+    categories: { Hardware: ['Laptop', 'Monitor', 'Docking Station', 'Keyboard'], Software: ['Analytics Suite', 'Security Pack', 'Office Bundle'], Services: ['Onboarding', 'Premium Support', 'Training Day'] },
+  };
+  function openOrderDialog(onCreated) {
+    const keys = ['region', 'country', 'customer', 'category', 'product', 'quantity', 'unitPrice', 'orderDate'];
+    const errs = Object.fromEntries(keys.map((k) => [k, h('p', { class: 'error', id: `order-error-${k}`, 'data-testid': `order-error-${k}`, hidden: true })]));
+    const formErr = h('p', { class: 'error', role: 'alert', 'data-testid': 'order-error', hidden: true });
+    const dlg = h('dialog', { 'data-testid': 'order-dialog', 'aria-labelledby': 'order-title' });
+    const options = (list) => list.map((v) => h('option', { value: v, text: v }));
+    const field = (key, label, control) => [h('label', { for: `order-${key}`, text: label }), control, errs[key]];
+    const regions = me.permissions.canCreateInAnyRegion ? Object.keys(CATALOG.regions) : [me.region];
+    const region = h('select', { id: 'order-region', name: 'region', 'aria-describedby': 'order-error-region', disabled: regions.length === 1 }, options(regions));
+    const country = h('select', { id: 'order-country', name: 'country', 'aria-describedby': 'order-error-country' });
+    const category = h('select', { id: 'order-category', name: 'category', 'aria-describedby': 'order-error-category' }, options(Object.keys(CATALOG.categories)));
+    const product = h('select', { id: 'order-product', name: 'product', 'aria-describedby': 'order-error-product' });
+    const fillCountries = () => country.replaceChildren(...options(CATALOG.regions[region.value]));
+    const fillProducts = () => product.replaceChildren(...options(CATALOG.categories[category.value]));
+    region.addEventListener('change', fillCountries); category.addEventListener('change', fillProducts);
+    fillCountries(); fillProducts();
+    const close = () => { dlg.close(); dlg.remove(); };
     const form = h('form', { onsubmit: async (e) => {
       e.preventDefault();
       Object.values(errs).forEach((x) => { x.hidden = true; }); formErr.hidden = true;
+      const num = (v) => (v.trim() === '' ? null : Number(v));
       const body = {
-        reportId, filters, time: form.time.value.trim(), frequency: form.frequency.value, format: form.format.value,
-        recipients: form.recipients.value.split(',').map((s) => s.trim()).filter(Boolean),
+        region: region.value, country: country.value, customer: form.customer.value, category: category.value, product: product.value,
+        quantity: num(form.quantity.value), unitPrice: num(form.unitPrice.value), orderDate: form.orderDate.value.trim(),
       };
       try {
-        const s = await api('/api/schedules', { method: 'POST', body });
-        dlg.close(); dlg.remove(); toast(`Schedule #${s.id} created`);
+        const o = await api('/api/orders', { method: 'POST', body });
+        close(); toast(`Order #${o.orderId} created`); onCreated();
       } catch (ex) {
         if (ex.details) {
-          for (const [k, msg] of Object.entries(ex.details)) {
-            if (errs[k]) { errs[k].textContent = msg; errs[k].hidden = false; }
-          }
-        } else {
-          formErr.textContent = ex.message; formErr.hidden = false;
-        }
+          for (const [k, msg] of Object.entries(ex.details)) if (errs[k]) { errs[k].textContent = msg; errs[k].hidden = false; }
+        } else { formErr.textContent = ex.message; formErr.hidden = false; }
       }
     } },
-    h('h2', { id: 'schedule-title', text: 'Schedule report' }),
-    h('label', { for: 'sched-time', text: 'Send time (HH:MM)' }),
-    h('input', { id: 'sched-time', name: 'time', 'data-testid': 'schedule-time', placeholder: '09:30', 'aria-describedby': 'time-hint error-time' }),
-    h('p', { class: 'hint', id: 'time-hint', text: 'Between 07:00 and 22:00, in 15-minute steps.' }), errs.time,
-    h('label', { for: 'sched-frequency', text: 'Frequency' }),
-    h('select', { id: 'sched-frequency', name: 'frequency', 'data-testid': 'schedule-frequency' }, ['daily', 'weekly', 'monthly'].map((f) => h('option', { value: f, text: f[0].toUpperCase() + f.slice(1) }))), errs.frequency,
-    h('label', { for: 'sched-format', text: 'Format' }),
-    h('select', { id: 'sched-format', name: 'format', 'data-testid': 'schedule-format' }, h('option', { value: 'xlsx', text: 'XLSX' }), h('option', { value: 'csv', text: 'CSV' })), errs.format,
-    h('label', { for: 'sched-recipients', text: 'Recipients (comma separated)' }),
-    h('input', { id: 'sched-recipients', name: 'recipients', 'data-testid': 'schedule-recipients', value: me.email, readonly: !me.permissions.canScheduleForOthers }), errs.recipients,
+    h('h2', { id: 'order-title', text: 'New order' }),
+    field('region', 'Region', region), field('country', 'Country', country),
+    field('customer', 'Customer', h('input', { id: 'order-customer', name: 'customer', 'aria-describedby': 'order-error-customer' })),
+    field('category', 'Category', category), field('product', 'Product', product),
+    field('quantity', 'Quantity', h('input', { id: 'order-quantity', name: 'quantity', inputmode: 'numeric', 'aria-describedby': 'quantity-hint order-error-quantity' })),
+    h('p', { class: 'hint', id: 'quantity-hint', text: 'Whole number from 1 to 500.' }),
+    field('unitPrice', 'Unit price', h('input', { id: 'order-unitPrice', name: 'unitPrice', inputmode: 'decimal', 'aria-describedby': 'order-error-unitPrice' })),
+    field('orderDate', 'Order date (YYYY-MM-DD)', h('input', { id: 'order-orderDate', name: 'orderDate', placeholder: '2026-06-30', 'aria-describedby': 'order-error-orderDate' })),
     formErr,
     h('p', { class: 'toolbar' },
-      h('button', { type: 'button', 'data-testid': 'schedule-cancel', text: 'Cancel', onclick: () => { dlg.close(); dlg.remove(); } }),
-      h('button', { type: 'submit', class: 'primary', 'data-testid': 'schedule-save', text: 'Save schedule' })));
+      h('button', { type: 'button', 'data-testid': 'order-cancel', text: 'Cancel', onclick: close }),
+      h('button', { type: 'submit', class: 'primary', 'data-testid': 'order-save', text: 'Create order' })));
     dlg.append(form); document.body.append(dlg); dlg.showModal();
-  }
-
-  // ---------- schedules ----------
-  async function renderSchedules() {
-    const list = await api('/api/schedules');
-    const rows = list.map((s) => h('tr', { 'data-testid': `schedule-row-${s.id}` },
-      h('td', { text: s.id }), h('td', { text: s.reportId }), h('td', { text: s.frequency }), h('td', { text: s.time }),
-      h('td', { text: s.format.toUpperCase() }), h('td', { text: s.recipients.join(', ') }), h('td', { text: s.owner }),
-      h('td', {},
-        h('button', { type: 'button', 'data-testid': `send-${s.id}`, text: 'Send now', onclick: async () => { await api(`/api/schedules/${s.id}/send`, { method: 'POST' }); toast('Report queued for delivery'); } }),
-        ' ',
-        h('button', { type: 'button', 'data-testid': `delete-${s.id}`, text: 'Delete', onclick: () => confirmDelete(s) }))));
-    app.replaceChildren(h('section', { class: 'card' }, h('h1', { text: 'Scheduled reports' }),
-      list.length === 0 ? h('p', { 'data-testid': 'schedules-empty', text: 'No scheduled reports yet.' })
-        : h('table', { 'data-testid': 'schedules-table' }, h('thead', {}, h('tr', {}, ['ID', 'Report', 'Frequency', 'Time', 'Format', 'Recipients', 'Owner', 'Actions'].map((x) => h('th', { scope: 'col', text: x })))), h('tbody', {}, rows))));
-  }
-  function confirmDelete(s) {
-    const dlg = h('dialog', { 'data-testid': 'confirm-dialog', 'aria-labelledby': 'confirm-title' },
-      h('h2', { id: 'confirm-title', text: `Delete schedule #${s.id}?` }),
-      h('p', { text: 'Recipients will stop receiving this report.' }),
-      h('p', { class: 'toolbar' },
-        h('button', { type: 'button', 'data-testid': 'confirm-cancel', text: 'Cancel', onclick: () => { dlg.close(); dlg.remove(); } }),
-        h('button', { type: 'button', class: 'primary', 'data-testid': 'confirm-ok', text: 'Delete', onclick: async () => {
-          await api(`/api/schedules/${s.id}`, { method: 'DELETE' }); dlg.close(); dlg.remove(); toast('Schedule deleted'); renderSchedules();
-        } })));
-    document.body.append(dlg); dlg.showModal();
   }
 
   // ---------- admin ----------
@@ -251,7 +236,6 @@
     topbar.querySelector('[data-testid="nav-admin"]').hidden = !me.permissions.isAdmin;
     const m = /^#\/reports\/([\w-]+)$/.exec(hash);
     if (m) await renderReport(m[1]);
-    else if (hash === '#/schedules') await renderSchedules();
     else if (hash === '#/admin/roles') await renderRoles();
     else await renderReports();
     app.focus();

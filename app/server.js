@@ -2,7 +2,7 @@
 /**
  * Demo "Reporting Portal" — the system under test.
  * Features: session auth, role-based column permissions, row-level security (region),
- * server-side table (filter / sort / paging), CSV & XLSX export, scheduled reports with an outbox.
+ * server-side table (filter / sort / paging), CSV & XLSX export, order entry with validation.
  * Everything is in memory and seeded with synthetic data.
  */
 const path = require('path');
@@ -23,9 +23,9 @@ const USERS = [
 ];
 
 const DEFAULT_ROLES = {
-  admin: { columns: [...ALL_KEYS], canExport: true, canSchedule: true, canScheduleForOthers: true, isAdmin: true },
-  analyst: { columns: ALL_KEYS.filter((k) => k !== 'margin'), canExport: true, canSchedule: true, canScheduleForOthers: false, isAdmin: false },
-  viewer: { columns: ALL_KEYS.filter((k) => !['margin', 'unitPrice'].includes(k)), canExport: false, canSchedule: false, canScheduleForOthers: false, isAdmin: false },
+  admin: { columns: [...ALL_KEYS], canExport: true, canCreateOrders: true, canCreateInAnyRegion: true, isAdmin: true },
+  analyst: { columns: ALL_KEYS.filter((k) => k !== 'margin'), canExport: true, canCreateOrders: true, canCreateInAnyRegion: false, isAdmin: false },
+  viewer: { columns: ALL_KEYS.filter((k) => !['margin', 'unitPrice'].includes(k)), canExport: false, canCreateOrders: false, canCreateInAnyRegion: false, isAdmin: false },
 };
 
 const REPORTS = [
@@ -42,9 +42,7 @@ function resetState() {
     orders: generateOrders(),
     roles: JSON.parse(JSON.stringify(DEFAULT_ROLES)),
     sessions: new Map(),
-    schedules: [],
-    outbox: [],
-    seq: 1,
+    createdBy: new Map(),
   };
 }
 resetState();
@@ -155,7 +153,7 @@ function publicUser(u) {
   const r = state.roles[u.role];
   return {
     username: u.username, name: u.name, email: u.email, role: u.role, region: u.region,
-    permissions: { canExport: r.canExport, canSchedule: r.canSchedule, canScheduleForOthers: r.canScheduleForOthers, isAdmin: r.isAdmin },
+    permissions: { canExport: r.canExport, canCreateOrders: r.canCreateOrders, canCreateInAnyRegion: r.canCreateInAnyRegion, isAdmin: r.isAdmin },
   };
 }
 app.get('/api/me', auth, (req, res) => res.json(publicUser(req.user)));
@@ -219,69 +217,60 @@ app.get('/api/reports/:id/export', auth, report, async (req, res) => {
   return res.send(out.body);
 });
 
-// ---------- schedules ----------
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function validateSchedule(body, user) {
+// ---------- orders ----------
+const { CATALOG } = require('./data');
+const EARLIEST_ORDER_DATE = '2025-01-01';
+const today = () => new Date().toISOString().slice(0, 10);
+
+function validateOrder(body) {
   const errors = {};
-  const { reportId, time, frequency, format, recipients } = body || {};
-  if (!REPORTS.some((r) => r.id === reportId)) errors.reportId = 'Unknown report';
-  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time || ''));
-  if (!m) errors.time = 'Use the HH:MM format, e.g. 09:30';
-  else {
-    const minutes = Number(m[1]) * 60 + Number(m[2]);
-    if (minutes < 7 * 60 || minutes > 22 * 60) errors.time = 'Pick a time between 07:00 and 22:00';
-    else if (Number(m[2]) % 15 !== 0) errors.time = 'Minutes must be :00, :15, :30 or :45';
-  }
-  if (!['daily', 'weekly', 'monthly'].includes(frequency)) errors.frequency = 'Choose daily, weekly or monthly';
-  if (!['csv', 'xlsx'].includes(format)) errors.format = 'Choose CSV or XLSX';
-  if (!Array.isArray(recipients) || recipients.length === 0) errors.recipients = 'Add at least one recipient';
-  else if (recipients.some((r) => !EMAIL_RE.test(r))) errors.recipients = 'One or more e-mail addresses are invalid';
-  else if (!roleOf(user).canScheduleForOthers && recipients.some((r) => r !== user.email)) {
-    return { forbidden: 'You can only schedule reports for yourself' };
-  }
-  return Object.keys(errors).length ? { errors } : {};
+  const { region, country, customer, category, product, quantity, unitPrice, orderDate } = body || {};
+  if (!CATALOG.regions[region]) errors.region = 'Choose EMEA, APAC or AMER';
+  else if (!CATALOG.regions[region].includes(country)) errors.country = `Choose a country in ${region}`;
+  const name = typeof customer === 'string' ? customer.trim() : '';
+  if (name.length < 2 || name.length > 60) errors.customer = 'Customer must be 2 to 60 characters';
+  if (!CATALOG.categories[category]) errors.category = 'Choose Hardware, Software or Services';
+  else if (!CATALOG.categories[category].includes(product)) errors.product = `Choose a product in ${category}`;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500) errors.quantity = 'Quantity must be a whole number from 1 to 500';
+  if (typeof unitPrice !== 'number' || !Number.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > 100000) {
+    errors.unitPrice = 'Unit price must be greater than 0 and at most 100,000';
+  } else if (Math.abs(Math.round(unitPrice * 100) - unitPrice * 100) > 1e-6) errors.unitPrice = 'Unit price can have at most 2 decimals';
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(orderDate || '')) && !Number.isNaN(Date.parse(`${orderDate}T00:00:00Z`))
+    && new Date(`${orderDate}T00:00:00Z`).toISOString().slice(0, 10) === orderDate;
+  if (!validDate) errors.orderDate = 'Use a real date in the YYYY-MM-DD format';
+  else if (orderDate < EARLIEST_ORDER_DATE) errors.orderDate = `Order date cannot be before ${EARLIEST_ORDER_DATE}`;
+  else if (orderDate > today()) errors.orderDate = 'Order date cannot be in the future';
+  return errors;
 }
 
-app.get('/api/schedules', auth, (req, res) => {
-  const isAdmin = roleOf(req.user).isAdmin;
-  res.json(state.schedules.filter((s) => isAdmin || s.owner === req.user.username));
-});
-app.post('/api/schedules', auth, (req, res) => {
-  if (!roleOf(req.user).canSchedule) return httpError(res, 403, 'Scheduling not permitted for your role');
-  const v = validateSchedule(req.body, req.user);
-  if (v.forbidden) return httpError(res, 403, v.forbidden);
-  if (v.errors) return httpError(res, 422, 'Validation failed', v.errors);
-  const { reportId, time, frequency, format, recipients, filters = {} } = req.body;
-  const s = {
-    id: state.seq++, reportId, time, frequency, format, recipients, filters,
-    owner: req.user.username, createdAt: new Date().toISOString(),
+app.post('/api/orders', auth, (req, res) => {
+  const role = roleOf(req.user);
+  if (!role.canCreateOrders) return httpError(res, 403, 'Creating orders is not permitted for your role');
+  const body = { ...req.body, region: (req.body && req.body.region) || req.user.region };
+  if (!role.canCreateInAnyRegion && body.region !== req.user.region) {
+    return httpError(res, 403, 'You can only create orders in your own region');
+  }
+  const errors = validateOrder(body);
+  if (Object.keys(errors).length) return httpError(res, 422, 'Validation failed', errors);
+  const orderId = Math.max(...state.orders.map((o) => o.orderId)) + 1;
+  const row = {
+    orderId, orderDate: body.orderDate, region: body.region, country: body.country, customer: body.customer.trim(),
+    category: body.category, product: body.product, quantity: body.quantity, unitPrice: body.unitPrice,
+    amount: Math.round(body.quantity * body.unitPrice * 100) / 100, margin: 20, salesRep: req.user.name, status: 'Open',
   };
-  state.schedules.push(s);
-  return res.status(201).json(s);
+  state.orders.push(row);
+  state.createdBy.set(orderId, req.user.username);
+  return res.status(201).json(project(row, visibleColumns(req.user)));
 });
-app.delete('/api/schedules/:sid', auth, (req, res) => {
-  const s = state.schedules.find((x) => x.id === Number(req.params.sid));
-  if (!s) return httpError(res, 404, 'Schedule not found');
-  if (s.owner !== req.user.username && !roleOf(req.user).isAdmin) return httpError(res, 403, 'Not your schedule');
-  state.schedules = state.schedules.filter((x) => x !== s);
+
+app.delete('/api/orders/:oid', auth, (req, res) => {
+  const id = Number(req.params.oid);
+  const owner = state.createdBy.get(id);
+  if (!state.orders.some((o) => o.orderId === id)) return httpError(res, 404, 'Order not found');
+  if (!roleOf(req.user).isAdmin && owner !== req.user.username) return httpError(res, 403, 'You can only delete orders you created');
+  state.orders = state.orders.filter((o) => o.orderId !== id);
+  state.createdBy.delete(id);
   return res.status(204).end();
-});
-app.post('/api/schedules/:sid/send', auth, async (req, res) => {
-  const s = state.schedules.find((x) => x.id === Number(req.params.sid));
-  if (!s) return httpError(res, 404, 'Schedule not found');
-  if (s.owner !== req.user.username && !roleOf(req.user).isAdmin) return httpError(res, 403, 'Not your schedule');
-  const owner = USERS.find((u) => u.username === s.owner);
-  const query = Object.fromEntries(Object.entries(s.filters).map(([k, v]) => [`f.${k}`, v]));
-  const out = await buildExport(owner, query, s.format);
-  if (out.error) return httpError(res, ...out.error);
-  const msg = {
-    id: state.seq++, scheduleId: s.id, to: s.recipients, sentAt: new Date().toISOString(),
-    subject: `Scheduled report: Sales Orders (${s.frequency})`,
-    attachment: { filename: `${s.reportId}.${s.format}`, columns: out.cols.map((c) => c.label), rowCount: out.rows.length, base64: out.body.toString('base64') },
-    preview: out.rows.slice(0, 5),
-  };
-  state.outbox.push(msg);
-  return res.status(202).json({ queued: true, messageId: msg.id });
 });
 
 // ---------- admin ----------
@@ -299,7 +288,6 @@ app.put('/api/roles/:role/columns', auth, requireAdmin, (req, res) => {
 // ---------- test-only hooks ----------
 if (TEST_MODE) {
   app.post('/api/__test__/reset', (req, res) => { resetState(); res.json({ ok: true }); });
-  app.get('/api/__test__/outbox', (req, res) => res.json(state.outbox));
 }
 
 app.use(express.static(path.join(__dirname, 'public')));

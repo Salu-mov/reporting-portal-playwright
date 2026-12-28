@@ -17,7 +17,7 @@ for (const persona of ALL_PERSONAS) {
       const actions = [
         [reportPage.exportCsv, persona.expected.canExport],
         [reportPage.exportXlsx, persona.expected.canExport],
-        [reportPage.openSchedule, persona.expected.canSchedule],
+        [reportPage.openNewOrder, persona.expected.canCreateOrders],
       ] as const;
       for (const [locator, allowed] of actions) {
         // A forbidden action must not be rendered at all (not just disabled or hidden with CSS).

@@ -28,8 +28,8 @@ test.describe('Authentication API @api @smoke', () => {
     ['GET', '/api/reports'],
     ['GET', `/api/reports/${REPORT_ID}/rows`],
     ['GET', `/api/reports/${REPORT_ID}/export?format=csv`],
-    ['GET', '/api/schedules'],
-    ['POST', '/api/schedules'],
+    ['POST', '/api/orders'],
+    ['DELETE', '/api/orders/100000'],
     ['GET', '/api/roles'],
   ] as const;
 

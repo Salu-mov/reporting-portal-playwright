@@ -35,10 +35,10 @@ test.describe('Accessibility @a11y', () => {
       expect(await scan(page)).toEqual([]);
     });
 
-    test('schedule dialog', async ({ reportPage, page }) => {
+    test('new order dialog', async ({ reportPage, page }) => {
       await reportPage.open();
-      await reportPage.openSchedule.click();
-      await expect(reportPage.scheduleDialog.root).toBeVisible();
+      await reportPage.openNewOrder.click();
+      await expect(reportPage.orderDialog.root).toBeVisible();
       expect(await scan(page, 'dialog')).toEqual([]);
     });
   });

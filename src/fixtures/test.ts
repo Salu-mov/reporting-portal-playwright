@@ -4,12 +4,10 @@ import { PERSONAS, type PersonaKey } from '../data/personas';
 import { LoginPage } from '../pages/LoginPage';
 import { ReportPage } from '../pages/ReportPage';
 import { RolesAdminPage } from '../pages/RolesAdminPage';
-import { SchedulesPage } from '../pages/SchedulesPage';
 
 interface Fixtures {
   loginPage: LoginPage;
   reportPage: ReportPage;
-  schedulesPage: SchedulesPage;
   rolesPage: RolesAdminPage;
   /** Returns an authenticated API client for any persona; clients are created lazily and disposed after the test. */
   apiAs: (persona: PersonaKey) => Promise<ApiClient>;
@@ -20,7 +18,6 @@ interface Fixtures {
 export const test = base.extend<Fixtures>({
   loginPage: async ({ page }, use) => use(new LoginPage(page)),
   reportPage: async ({ page }, use) => use(new ReportPage(page)),
-  schedulesPage: async ({ page }, use) => use(new SchedulesPage(page)),
   rolesPage: async ({ page }, use) => use(new RolesAdminPage(page)),
 
   apiAs: async ({}, use) => {

@@ -2,12 +2,12 @@ import { expect, type Download, type Locator, type Page } from '@playwright/test
 import { REPORT_ID } from '../data/columns';
 import { BasePage } from './BasePage';
 import { DataTable } from './components/DataTable';
-import { ScheduleDialog } from './components/ScheduleDialog';
+import { OrderDialog } from './components/OrderDialog';
 
 export class ReportPage extends BasePage {
   readonly title: Locator;
   readonly table: DataTable;
-  readonly scheduleDialog: ScheduleDialog;
+  readonly orderDialog: OrderDialog;
   readonly errorBanner: Locator;
   readonly retry: Locator;
   readonly customerFilter: Locator;
@@ -15,13 +15,13 @@ export class ReportPage extends BasePage {
   readonly categoryFilter: Locator;
   readonly exportCsv: Locator;
   readonly exportXlsx: Locator;
-  readonly openSchedule: Locator;
+  readonly openNewOrder: Locator;
 
   constructor(page: Page) {
     super(page);
     this.title = page.getByTestId('report-title');
     this.table = new DataTable(page);
-    this.scheduleDialog = new ScheduleDialog(page);
+    this.orderDialog = new OrderDialog(page);
     this.errorBanner = page.getByTestId('error-banner');
     this.retry = page.getByTestId('retry');
     this.customerFilter = page.getByLabel('Customer contains');
@@ -29,7 +29,7 @@ export class ReportPage extends BasePage {
     this.categoryFilter = page.getByLabel('Category', { exact: true });
     this.exportCsv = page.getByTestId('export-csv');
     this.exportXlsx = page.getByTestId('export-xlsx');
-    this.openSchedule = page.getByTestId('open-schedule');
+    this.openNewOrder = page.getByTestId('open-new-order');
   }
 
   async open(reportId = REPORT_ID) {

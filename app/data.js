@@ -82,4 +82,6 @@ function generateOrders(count = 600, seed = 20261228) {
   return rows;
 }
 
-module.exports = { COLUMNS, generateOrders };
+const CATALOG = { regions: REGIONS, categories: CATEGORIES };
+
+module.exports = { COLUMNS, CATALOG, generateOrders };

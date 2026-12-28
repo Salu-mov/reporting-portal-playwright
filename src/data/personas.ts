@@ -19,8 +19,9 @@ export interface Persona {
   expected: {
     columns: ColumnKey[];
     canExport: boolean;
-    canSchedule: boolean;
-    canScheduleForOthers: boolean;
+    canCreateOrders: boolean;
+    /** False = may create orders only in their own region (row-level security on writes). */
+    canCreateInAnyRegion: boolean;
     isAdmin: boolean;
   };
 }
@@ -38,8 +39,8 @@ export const PERSONAS: Record<PersonaKey, Persona> = {
     expected: {
       columns: [...ALL_COLUMN_KEYS],
       canExport: true,
-      canSchedule: true,
-      canScheduleForOthers: true,
+      canCreateOrders: true,
+      canCreateInAnyRegion: true,
       isAdmin: true,
     },
   },
@@ -53,8 +54,8 @@ export const PERSONAS: Record<PersonaKey, Persona> = {
     expected: {
       columns: without('margin'),
       canExport: true,
-      canSchedule: true,
-      canScheduleForOthers: false,
+      canCreateOrders: true,
+      canCreateInAnyRegion: false,
       isAdmin: false,
     },
   },
@@ -68,8 +69,8 @@ export const PERSONAS: Record<PersonaKey, Persona> = {
     expected: {
       columns: without('margin', 'unitPrice'),
       canExport: false,
-      canSchedule: false,
-      canScheduleForOthers: false,
+      canCreateOrders: false,
+      canCreateInAnyRegion: false,
       isAdmin: false,
     },
   },
