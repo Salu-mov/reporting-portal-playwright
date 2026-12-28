@@ -9,11 +9,11 @@ test.describe('Scheduling a report @regression', () => {
     const before = (await (await apiAs('analyst')).schedules()).length;
     await reportPage.open();
     await reportPage.openSchedule.click();
-    await reportPage.scheduleDialog.fill({ time: '08:30' });
+    await reportPage.scheduleDialog.fill({ time: '06:30' });
     const { status } = await reportPage.scheduleDialog.submit();
 
     expect(status).toBe(422);
-    await expect(reportPage.scheduleDialog.timeError).toHaveText('Pick a time between 09:00 and 21:00');
+    await expect(reportPage.scheduleDialog.timeError).toHaveText('Pick a time between 07:00 and 22:00');
     await expect(reportPage.scheduleDialog.time).toHaveAttribute('aria-describedby', /error-time/);
     await expect(reportPage.scheduleDialog.root).toBeVisible();
     expect(await (await apiAs('analyst')).schedules()).toHaveLength(before);

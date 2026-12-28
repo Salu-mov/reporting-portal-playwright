@@ -21,7 +21,7 @@ _"sorting works, filtering works, but sorting then filtering fails"_. The suite 
 | **Row-level security** | API | A regional user gets all and only their region's rows across **every page**, cross-checked against the admin's unrestricted data; cannot widen scope through filters; export applies the same row filter |
 | Data grid | UI vs API | Sorting, filtering, paging and page size compared **against the API as an independent oracle**; Turkish-locale search (`şahin` → `Şahin Gıda`); empty state |
 | Export | UI | Downloads are **opened and parsed**: headers, row count, values of the first row, region/status filters, file name, XLSX number formats (`#,##0.00`) and numeric cell types |
-| Scheduled reports | API, UI | Boundary-value table for the send-time rule (09:00–21:00, 5-minute steps), multi-field validation, "schedule for others" permission, ownership rules, and the **real e-mail attachment** in the outbox (columns, rows, formats) |
+| Scheduled reports | API, UI | Boundary-value table for the send-time rule (07:00–22:00, 15-minute steps), multi-field validation, "schedule for others" permission, ownership rules, and the **real e-mail attachment** in the outbox (columns, rows, formats) |
 | Regression pack | UI vs API | Sort + filter + clear-filter combinations — a defect class that single-action tests miss |
 | Resilience | UI | Injected 500 → error banner → Retry recovers; slow responses leave no stale rows; expired session → sign-in |
 | Accessibility | UI | axe-core WCAG 2.1 AA scan of sign-in, grid and dialog; serious/critical violations fail the run |

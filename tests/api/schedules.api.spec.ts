@@ -34,7 +34,7 @@ test.describe('Scheduled reports API @api', () => {
     const api = await apiAs('analyst');
     const res = await api.rawCreateSchedule({
       reportId: 'nope',
-      time: '07:00',
+      time: '05:00',
       frequency: 'hourly' as never,
       format: 'pdf' as never,
       recipients: [],

@@ -229,8 +229,8 @@ function validateSchedule(body, user) {
   if (!m) errors.time = 'Use the HH:MM format, e.g. 09:30';
   else {
     const minutes = Number(m[1]) * 60 + Number(m[2]);
-    if (minutes < 9 * 60 || minutes > 21 * 60) errors.time = 'Pick a time between 09:00 and 21:00';
-    else if (Number(m[2]) % 5 !== 0) errors.time = 'Minutes must be in 5-minute steps';
+    if (minutes < 7 * 60 || minutes > 22 * 60) errors.time = 'Pick a time between 07:00 and 22:00';
+    else if (Number(m[2]) % 15 !== 0) errors.time = 'Minutes must be :00, :15, :30 or :45';
   }
   if (!['daily', 'weekly', 'monthly'].includes(frequency)) errors.frequency = 'Choose daily, weekly or monthly';
   if (!['csv', 'xlsx'].includes(format)) errors.format = 'Choose CSV or XLSX';

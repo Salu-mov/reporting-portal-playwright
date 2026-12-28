@@ -180,7 +180,7 @@
     h('h2', { id: 'schedule-title', text: 'Schedule report' }),
     h('label', { for: 'sched-time', text: 'Send time (HH:MM)' }),
     h('input', { id: 'sched-time', name: 'time', 'data-testid': 'schedule-time', placeholder: '09:30', 'aria-describedby': 'time-hint error-time' }),
-    h('p', { class: 'hint', id: 'time-hint', text: 'Between 09:00 and 21:00, in 5-minute steps.' }), errs.time,
+    h('p', { class: 'hint', id: 'time-hint', text: 'Between 07:00 and 22:00, in 15-minute steps.' }), errs.time,
     h('label', { for: 'sched-frequency', text: 'Frequency' }),
     h('select', { id: 'sched-frequency', name: 'frequency', 'data-testid': 'schedule-frequency' }, ['daily', 'weekly', 'monthly'].map((f) => h('option', { value: f, text: f[0].toUpperCase() + f.slice(1) }))), errs.frequency,
     h('label', { for: 'sched-format', text: 'Format' }),

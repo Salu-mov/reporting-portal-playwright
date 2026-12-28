@@ -3,7 +3,7 @@ import { REPORT_ID } from '../../src/data/columns';
 import { storageStateOf } from '../../src/data/personas';
 
 /**
- * Regression pack for a defect class found in manual testing: grids that work for a single action
+ * Regression pack for a common defect class in data grids: features that work one at a time
  * but fail when sorting, filtering and clearing are combined (error banner, lost sort, emptied grid).
  * Every combination is checked against the API for the same query.
  */
